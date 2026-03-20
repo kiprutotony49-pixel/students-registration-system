@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Courses - KCAU Admin</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('admin');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Admin</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="students.html">👥 Manage Students</a></li>
+      <li><a href="courses.html" class="active">📚 Manage Courses</a></li>
+      <li><a href="enrollments.html">📋 Manage Enrollments</a></li>
+      <li><a href="grades.html">🎓 Manage Grades</a></li>
+      <li><a href="users.html">👤 Manage Users</a></li>
+      <li><a href="reports.html">📊 Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Manage Courses</h2>
+      <button class="btn-primary" onclick="openModal()">Add Course</button>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="table-container" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; gap: 1rem; align-items: flex-end;">
+          <div class="form-group" style="flex:1; margin:0;">
+            <label>Search Course</label>
+            <input type="text" id="search-input" placeholder="By code or name">
+          </div>
+          <div class="form-group" style="width: 200px; margin:0;">
+            <label>Semester</label>
+            <select id="semester-filter">
+              <option value="">All Semesters</option>
+              <option value="Jan-Apr 2026">Jan-Apr 2026</option>
+              <option value="May-Aug 2026">May-Aug 2026</option>
+              <option value="Sep-Dec 2026">Sep-Dec 2026</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Course Name</th>
+              <th>Credits</th>
+              <th>Instructor</th>
+              <th>Semester</th>
+              <th>Enrolled</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="courses-tbody">
+            <tr><td colspan="7" style="text-align: center;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="courseModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">Add Course</h3>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <form id="course-form">
+        <input type="hidden" id="course_id">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Course Code</label>
+            <input type="text" id="code" required placeholder="e.g. COMP100">
+          </div>
+          <div class="form-group">
+            <label>Credits</label>
+            <input type="number" id="credits" required min="1">
+          </div>
+          <div class="form-group full">
+            <label>Course Name</label>
+            <input type="text" id="name" required>
+          </div>
+          <div class="form-group">
+            <label>Instructor</label>
+            <input type="text" id="instructor">
+          </div>
+          <div class="form-group">
+            <label>Capacity</label>
+            <input type="number" id="capacity" required min="1" value="50">
+          </div>
+          <div class="form-group full">
+            <label>Semester</label>
+            <select id="semester" required>
+              <option value="Jan-Apr 2026">Jan-Apr 2026</option>
+              <option value="May-Aug 2026">May-Aug 2026</option>
+              <option value="Sep-Dec 2026">Sep-Dec 2026</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Description</label>
+            <textarea id="description"></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; margin-top:1rem;">Save Course</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let allCourses = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadCourses();
+      document.getElementById('search-input').addEventListener('input', applyFilters);
+      document.getElementById('semester-filter').addEventListener('change', applyFilters);
+      
+      document.getElementById('course-form').addEventListener('submit', async(e) => {
+         e.preventDefault();
+         const id = document.getElementById('course_id').value;
+         const data = {
+           code: document.getElementById('code').value,
+           name: document.getElementById('name').value,
+           credits: document.getElementById('credits').value,
+           instructor: document.getElementById('instructor').value,
+           capacity: document.getElementById('capacity').value,
+           semester: document.getElementById('semester').value,
+           description: document.getElementById('description').value
+         };
+
+         try {
+           if (id) {
+             await apiFetch(`/courses/${id}`, 'PUT', data);
+             showToast('Course updated');
+           } else {
+             await apiFetch(`/courses`, 'POST', data);
+             showToast('Course created');
+           }
+           closeModal();
+           loadCourses();
+         } catch(err) { showToast(err.message, 'error'); }
+      });
+    });
+
+    async function loadCourses() {
+      try {
+        allCourses = await apiFetch('/courses');
+        applyFilters();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function applyFilters() {
+      const term = document.getElementById('search-input').value.toLowerCase();
+      const sem = document.getElementById('semester-filter').value;
+      
+      const filtered = allCourses.filter(c => {
+        const matchTerm = c.name.toLowerCase().includes(term) || c.code.toLowerCase().includes(term);
+        const matchSem = sem ? c.semester === sem : true;
+        return matchTerm && matchSem;
+      });
+      
+      renderTable(filtered);
+    }
+
+    function renderTable(list) {
+      const tbody = document.getElementById('courses-tbody');
+      tbody.innerHTML = '';
+      if(list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No records found.</td></tr>';
+        return;
+      }
+      
+      list.forEach(c => {
+        const capacityClass = c.current_enrollment >= c.capacity ? 'color: var(--danger); font-weight: bold;' : '';
+        const actions = `
+          <button class="act-btn" onclick='editCourse(${JSON.stringify(c)})'>Edit</button>
+          <button class="act-btn del" onclick="deleteCourse(${c.course_id})">Delete</button>
+        `;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${c.code}</strong></td>
+          <td>${c.name}</td>
+          <td>${c.credits}</td>
+          <td>${c.instructor || '-'}</td>
+          <td>${c.semester}</td>
+          <td style="${capacityClass}">${c.current_enrollment} / ${c.capacity}</td>
+          <td>${actions}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openModal() {
+      document.getElementById('course-form').reset();
+      document.getElementById('course_id').value = '';
+      document.getElementById('modal-title').textContent = 'Add Course';
+      document.getElementById('courseModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('courseModal').classList.remove('active');
+    }
+
+    function editCourse(c) {
+      document.getElementById('course_id').value = c.course_id;
+      document.getElementById('code').value = c.code;
+      document.getElementById('name').value = c.name;
+      document.getElementById('credits').value = c.credits;
+      document.getElementById('instructor').value = c.instructor || '';
+      document.getElementById('capacity').value = c.capacity;
+      document.getElementById('semester').value = c.semester;
+      document.getElementById('description').value = c.description || '';
+      document.getElementById('modal-title').textContent = 'Edit Course';
+      document.getElementById('courseModal').classList.add('active');
+    }
+
+    async function deleteCourse(id) {
+      if(!confirm('Delete this course? This will remove all enrollments and grades.')) return;
+      try {
+        await apiFetch(`/courses/${id}`, 'DELETE');
+        showToast('Course deleted');
+        loadCourses();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>

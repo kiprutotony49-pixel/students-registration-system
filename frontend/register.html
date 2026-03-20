@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - Student Registration System</title>
+  <link rel="stylesheet" href="css/main.css">
+  <script src="js/api.js"></script>
+</head>
+<body style="background: var(--light);">
+
+  <header class="header" style="justify-content: center; box-shadow: none; background: transparent;">
+    <div class="logo">
+      <h1><a href="index.html" style="color: var(--navy);">KCAU</a></h1>
+    </div>
+  </header>
+
+  <div class="auth-container" style="align-items: flex-start; margin-top: 2rem;">
+    <div class="auth-card large">
+      <h2>Student Application Form</h2>
+      <div id="message" style="display: none;"></div>
+      
+      <form id="register-form">
+        <h3 style="border-bottom: 2px solid var(--light); padding-bottom: 0.5rem; margin-bottom: 1.5rem; margin-top: 1rem;">Section 1: Account Info</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="name" required>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="email" required>
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="password" required>
+          </div>
+          <div class="form-group">
+            <label>Confirm Password</label>
+            <input type="password" id="confirm-password" required>
+          </div>
+        </div>
+
+        <h3 style="border-bottom: 2px solid var(--light); padding-bottom: 0.5rem; margin-bottom: 1.5rem; margin-top: 2rem;">Section 2: Student Profile</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+          <div class="form-group">
+            <label>Registration Number</label>
+            <input type="text" id="reg_number" required placeholder="e.g. 21/1001">
+          </div>
+          <div class="form-group">
+            <label>Date of Birth</label>
+            <input type="date" id="date_of_birth" required>
+          </div>
+          <div class="form-group">
+            <label>Gender</label>
+            <select id="gender" required>
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Phone Number</label>
+            <input type="text" id="phone" required>
+          </div>
+          <div class="form-group">
+            <label>Programme / Course of Study</label>
+            <input type="text" id="program" required placeholder="e.g. BSc Computer Science">
+          </div>
+          <div class="form-group">
+            <label>Year of Study</label>
+            <select id="year_of_study" required>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+              <option value="5">Year 5</option>
+              <option value="6">Year 6</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: span 2;">
+            <label>Home Address</label>
+            <textarea id="address" style="width: 100%; border: 1px solid #ddd; border-radius: 4px; padding: 0.8rem; font-family: inherit; resize: vertical; min-height: 80px;"></textarea>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="margin-top: 2rem; font-size: 1.1rem; padding: 1rem; width: 100%;">Submit Application</button>
+      </form>
+      <div class="auth-links">
+        Already registered? <a href="login.html" style="font-weight: 600;">Log In</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const pwd = document.getElementById('password').value;
+      const pwdConfirm = document.getElementById('confirm-password').value;
+      
+      if (pwd !== pwdConfirm) {
+        alert("Passwords do not match!");
+        return;
+      }
+
+      const msgDiv = document.getElementById('message');
+      msgDiv.style.display = 'none';
+      const submitBtn = document.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+      
+      const userData = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        password: pwd,
+        role: 'student'
+      };
+
+      try {
+        const userRes = await apiFetch('/users/register', 'POST', userData);
+        
+        const loginRes = await apiFetch('/users/login', 'POST', { email: userData.email, password: userData.password });
+        localStorage.setItem('token', loginRes.token);
+        
+        const studentData = {
+          user_id: userRes.id,
+          reg_number: document.getElementById('reg_number').value,
+          date_of_birth: document.getElementById('date_of_birth').value,
+          gender: document.getElementById('gender').value,
+          phone: document.getElementById('phone').value,
+          address: document.getElementById('address').value,
+          program: document.getElementById('program').value,
+          year_of_study: parseInt(document.getElementById('year_of_study').value)
+        };
+
+        await apiFetch('/students', 'POST', studentData);
+
+        localStorage.removeItem('token');
+        
+        document.getElementById('register-form').style.display = 'none';
+        msgDiv.className = 'alert-success';
+        msgDiv.textContent = 'Your application has been submitted. You will be notified once approved by the admissions office.';
+        msgDiv.style.display = 'block';
+
+      } catch (err) {
+        msgDiv.className = 'alert-error';
+        msgDiv.textContent = err.message || 'Registration failed.';
+        msgDiv.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Application';
+      }
+    });
+  </script>
+</body>
+</html>

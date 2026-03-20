@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Enrollments - KCAU</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('student');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Student</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="profile.html">👤 My Profile</a></li>
+      <li><a href="courses.html">📚 Browse Courses</a></li>
+      <li><a href="enrollments.html" class="active">📋 My Enrollments</a></li>
+      <li><a href="grades.html">🎓 My Grades</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">My Enrollments</h2>
+      <a href="courses.html" class="btn-primary">Add Course</a>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="table-container">
+        <div class="table-header"><h3>Current & Past Enrollments</h3></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Course Code</th>
+              <th>Course Name</th>
+              <th>Instructor</th>
+              <th>Semester</th>
+              <th>Credits</th>
+              <th>Status</th>
+              <th>Date Enrolled</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="enrollments-tbody">
+            <tr><td colspan="8" style="text-align: center;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadEnrollments();
+    });
+
+    async function loadEnrollments() {
+      try {
+        const enrollments = await apiFetch('/enrollments/me');
+        const tbody = document.getElementById('enrollments-tbody');
+        tbody.innerHTML = '';
+        
+        if (enrollments.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No enrollments found.</td></tr>';
+          return;
+        }
+
+        enrollments.forEach(e => {
+          const dateStr = e.enrolled_at ? new Date(e.enrolled_at).toLocaleDateString() : '';
+          const dropBtn = e.status === 'enrolled' 
+            ? `<button class="act-btn del" onclick="dropCourse(${e.enrollment_id})">Drop</button>` 
+            : '';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${e.code}</strong></td>
+            <td>${e.course_name}</td>
+            <td>${e.instructor || 'TBA'}</td>
+            <td>${e.semester}</td>
+            <td>${e.credits}</td>
+            <td><span class="badge badge-${e.status}">${e.status}</span></td>
+            <td>${dateStr}</td>
+            <td>${dropBtn}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function dropCourse(id) {
+      if (!confirm('Are you sure you want to drop this course?')) return;
+      try {
+        await apiFetch(`/enrollments/${id}/status`, 'PATCH', { status: 'dropped' });
+        showToast('Course dropped successfully');
+        loadEnrollments();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>

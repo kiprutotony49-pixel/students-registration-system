@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Reports - KCAU Admin</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('admin');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Admin</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="students.html">👥 Manage Students</a></li>
+      <li><a href="courses.html">📚 Manage Courses</a></li>
+      <li><a href="enrollments.html">📋 Manage Enrollments</a></li>
+      <li><a href="grades.html">🎓 Manage Grades</a></li>
+      <li><a href="users.html">👤 Manage Users</a></li>
+      <li><a href="reports.html" class="active">📊 Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Administrative Reports</h2>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1.5rem;">
+        
+        <!-- Report 1 -->
+        <div style="background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 4px solid var(--teal);">
+          <h3 style="margin-bottom: 0.5rem;">Student Enrollment Report</h3>
+          <p style="color: var(--gray); font-size: 0.9rem; margin-bottom: 1rem;">Export a comprehensive list of all student enrollments, including statuses and dates.</p>
+          <button class="btn-primary" onclick="generateEnrollmentReport()">Generate CSV</button>
+        </div>
+
+        <!-- Report 2 -->
+        <div style="background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 4px solid var(--navy);">
+          <h3 style="margin-bottom: 0.5rem;">Course Capacity Report</h3>
+          <p style="color: var(--gray); font-size: 0.9rem; margin-bottom: 1rem;">Export a list of courses with current enrollment vs capacity to identify full or under-utilized classes.</p>
+          <button class="btn-primary" onclick="generateCourseCapacityReport()">Generate CSV</button>
+        </div>
+
+        <!-- Report 3 -->
+        <div style="background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 4px solid #ffca28;">
+          <h3 style="margin-bottom: 0.5rem;">Overall Grades Export</h3>
+          <p style="color: var(--gray); font-size: 0.9rem; margin-bottom: 1rem;">Export all recorded grades across all semesters for analytical purposes.</p>
+          <button class="btn-primary" onclick="generateGradesReport()">Generate CSV</button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function downloadCSV(filename, headers, rows) {
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function generateEnrollmentReport() {
+      try {
+        const data = await apiFetch('/enrollments');
+        if (data.length === 0) return showToast('No data available', 'error');
+        
+        const headers = ['Enrollment ID', 'Student Reg No', 'Student Name', 'Course Code', 'Semester', 'Status', 'Enrolled Date'];
+        const rows = data.map(e => [
+          e.enrollment_id,
+          `"${e.reg_number}"`,
+          `"${e.student_name}"`,
+          `"${e.course_code}"`,
+          `"${e.semester}"`,
+          e.status,
+          e.enrolled_at ? new Date(e.enrolled_at).toLocaleDateString() : ''
+        ]);
+        
+        downloadCSV('enrollment_report.csv', headers, rows);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function generateCourseCapacityReport() {
+      try {
+        const data = await apiFetch('/courses');
+        if (data.length === 0) return showToast('No data available', 'error');
+        
+        const headers = ['Course Code', 'Course Name', 'Instructor', 'Semester', 'Current Enrollment', 'Capacity', 'Available Seats', 'Status'];
+        const rows = data.map(c => {
+          const available = c.capacity - c.current_enrollment;
+          const status = available <= 0 ? 'Full' : 'Open';
+          return [
+            `"${c.code}"`,
+            `"${c.name}"`,
+            `"${c.instructor || ''}"`,
+            `"${c.semester}"`,
+            c.current_enrollment,
+            c.capacity,
+            available,
+            status
+          ];
+        });
+        
+        downloadCSV('course_capacity_report.csv', headers, rows);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function generateGradesReport() {
+      try {
+        const data = await apiFetch('/grades');
+        if (data.length === 0) return showToast('No data available', 'error');
+        
+        const headers = ['Grade ID', 'Student Reg No', 'Student Name', 'Course Code', 'Semester', 'Score', 'Letter Grade', 'GPA Points'];
+        const rows = data.map(g => [
+          g.grade_id,
+          `"${g.reg_number}"`,
+          `"${g.student_name}"`,
+          `"${g.code}"`,
+          `"${g.semester}"`,
+          g.score,
+          `"${g.letter_grade}"`,
+          g.gpa_points
+        ]);
+        
+        downloadCSV('grades_report.csv', headers, rows);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>

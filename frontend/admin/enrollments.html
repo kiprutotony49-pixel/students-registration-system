@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Enrollments - KCAU Admin</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('admin');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Admin</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="students.html">👥 Manage Students</a></li>
+      <li><a href="courses.html">📚 Manage Courses</a></li>
+      <li><a href="enrollments.html" class="active">📋 Manage Enrollments</a></li>
+      <li><a href="grades.html">🎓 Manage Grades</a></li>
+      <li><a href="users.html">👤 Manage Users</a></li>
+      <li><a href="reports.html">📊 Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Manage Enrollments</h2>
+      <button class="btn-primary" onclick="openModal()">Add Enrollment Manually</button>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="table-container" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; gap: 1rem; align-items: flex-end;">
+          <div class="form-group" style="flex:1; margin:0;">
+            <label>Search Student or Course</label>
+            <input type="text" id="search-input" placeholder="e.g. John Doe, COMP100">
+          </div>
+          <div class="form-group" style="width: 200px; margin:0;">
+            <label>Status</label>
+            <select id="status-filter">
+              <option value="">All</option>
+              <option value="pending">Pending</option>
+              <option value="enrolled">Enrolled</option>
+              <option value="dropped">Dropped</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <div class="form-group" style="width: 200px; margin:0;">
+            <label>Semester</label>
+            <select id="semester-filter">
+              <option value="">All Semesters</option>
+              <option value="Jan-Apr 2026">Jan-Apr 2026</option>
+              <option value="May-Aug 2026">May-Aug 2026</option>
+              <option value="Sep-Dec 2026">Sep-Dec 2026</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student Name</th>
+              <th>Reg No</th>
+              <th>Course</th>
+              <th>Semester</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="enrollments-tbody">
+            <tr><td colspan="8" style="text-align: center;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="enrollModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">Manual Enrollment</h3>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <form id="enroll-form">
+        <div class="form-group">
+          <label>Student (Reg No - Name)</label>
+          <select id="student_id" required></select>
+        </div>
+        <div class="form-group">
+          <label>Course</label>
+          <select id="course_id" required></select>
+        </div>
+        <div class="form-group">
+          <label>Semester</label>
+          <select id="semester" required>
+            <option value="Jan-Apr 2026">Jan-Apr 2026</option>
+            <option value="May-Aug 2026">May-Aug 2026</option>
+            <option value="Sep-Dec 2026">Sep-Dec 2026</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; margin-top:1rem;">Add Enrollment</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let allEnrollments = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadEnrollments();
+      document.getElementById('search-input').addEventListener('input', applyFilters);
+      document.getElementById('status-filter').addEventListener('change', applyFilters);
+      document.getElementById('semester-filter').addEventListener('change', applyFilters);
+      
+      document.getElementById('enroll-form').addEventListener('submit', async(e) => {
+         e.preventDefault();
+         const data = {
+           student_id: document.getElementById('student_id').value,
+           course_id: document.getElementById('course_id').value,
+           semester: document.getElementById('semester').value
+         };
+
+         try {
+           await apiFetch(`/enrollments`, 'POST', data);
+           showToast('Enrollment created');
+           closeModal();
+           loadEnrollments();
+         } catch(err) { showToast(err.message, 'error'); }
+      });
+    });
+
+    async function loadEnrollments() {
+      try {
+        allEnrollments = await apiFetch('/enrollments');
+        applyFilters();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function applyFilters() {
+      const term = document.getElementById('search-input').value.toLowerCase();
+      const status = document.getElementById('status-filter').value;
+      const sem = document.getElementById('semester-filter').value;
+      
+      const filtered = allEnrollments.filter(e => {
+        const matchTerm = e.student_name.toLowerCase().includes(term) || e.course_name.toLowerCase().includes(term) || e.reg_number.toLowerCase().includes(term) || e.course_code.toLowerCase().includes(term);
+        const matchStatus = status ? e.status === status : true;
+        const matchSem = sem ? e.semester === sem : true;
+        return matchTerm && matchStatus && matchSem;
+      });
+      
+      renderTable(filtered);
+    }
+
+    function renderTable(list) {
+      const tbody = document.getElementById('enrollments-tbody');
+      tbody.innerHTML = '';
+      if(list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No records found.</td></tr>';
+        return;
+      }
+      
+      list.forEach(e => {
+        const dateStr = e.enrolled_at ? new Date(e.enrolled_at).toLocaleDateString() : '';
+        let actions = ``;
+        
+        if (e.status === 'pending') {
+          actions += `<button class="act-btn" onclick="updateStatus(${e.enrollment_id}, 'enrolled')" style="color:var(--success)">Approve</button>`;
+        }
+        if (e.status === 'enrolled') {
+          actions += `
+            <button class="act-btn" onclick="updateStatus(${e.enrollment_id}, 'completed')" style="color:var(--teal)">Complete</button>
+            <button class="act-btn del" onclick="updateStatus(${e.enrollment_id}, 'dropped')">Drop</button>
+          `;
+        }
+        actions += `<button class="act-btn del" onclick="deleteEnrollment(${e.enrollment_id})">Del</button>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.enrollment_id}</td>
+          <td>${e.student_name}</td>
+          <td><strong>${e.reg_number}</strong></td>
+          <td>${e.course_code}<br><small style="color:var(--gray)">${e.course_name}</small></td>
+          <td>${e.semester}</td>
+          <td><span class="badge badge-${e.status}">${e.status}</span></td>
+          <td>${dateStr}</td>
+          <td style="white-space:nowrap;">${actions}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function updateStatus(id, status) {
+      if(!confirm(`Mark as ${status}?`)) return;
+      try {
+        await apiFetch(`/enrollments/${id}/status`, 'PATCH', { status });
+        showToast('Updated');
+        loadEnrollments();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function deleteEnrollment(id) {
+      if(!confirm('Delete this record? Cascades to grades.')) return;
+      try {
+        await apiFetch(`/enrollments/${id}`, 'DELETE');
+        showToast('Deleted');
+        loadEnrollments();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function openModal() {
+      try {
+        const [students, courses] = await Promise.all([
+          apiFetch('/students?status=approved'),
+          apiFetch('/courses')
+        ]);
+        
+        const stSelect = document.getElementById('student_id');
+        stSelect.innerHTML = students.map(s => `<option value="${s.student_id}">${s.reg_number} - ${s.full_name}</option>`).join('');
+        
+        const cSelect = document.getElementById('course_id');
+        cSelect.innerHTML = courses.map(c => `<option value="${c.course_id}">${c.code} - ${c.name}</option>`).join('');
+
+        document.getElementById('enrollModal').classList.add('active');
+      } catch (err) { showToast('Error loading forms data', 'error'); }
+    }
+
+    function closeModal() {
+      document.getElementById('enrollModal').classList.remove('active');
+    }
+  </script>
+</body>
+</html>

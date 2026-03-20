@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Course Catalogue - KCAU</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('student');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Student</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="profile.html">👤 My Profile</a></li>
+      <li><a href="courses.html" class="active">📚 Browse Courses</a></li>
+      <li><a href="enrollments.html">📋 My Enrollments</a></li>
+      <li><a href="grades.html">🎓 My Grades</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Course Catalogue</h2>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="table-container" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; gap: 1rem; align-items: flex-end;">
+          <div class="form-group" style="flex:1; margin:0;">
+            <label>Search Course</label>
+            <input type="text" id="search-input" placeholder="By name or code (e.g. COMP100)">
+          </div>
+          <div class="form-group" style="width: 200px; margin:0;">
+            <label>Semester</label>
+            <select id="semester-select">
+              <option value="">All Semesters</option>
+              <option value="Jan-Apr 2026">Jan-Apr 2026</option>
+              <option value="May-Aug 2026">May-Aug 2026</option>
+              <option value="Sep-Dec 2026">Sep-Dec 2026</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid" id="courses-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem;">
+        <!-- Course Cards will append here -->
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let allCourses = [];
+    let myEnrollments = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const [coursesRes, enrollsRes] = await Promise.all([
+          apiFetch('/courses'),
+          apiFetch('/enrollments/me')
+        ]);
+        allCourses = coursesRes;
+        myEnrollments = enrollsRes;
+        renderCourses(allCourses);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('search-input').addEventListener('input', applyFilters);
+    document.getElementById('semester-select').addEventListener('change', applyFilters);
+
+    function applyFilters() {
+      const term = document.getElementById('search-input').value.toLowerCase();
+      const sem = document.getElementById('semester-select').value;
+      
+      const filtered = allCourses.filter(c => {
+        const matchTerm = c.name.toLowerCase().includes(term) || c.code.toLowerCase().includes(term);
+        const matchSem = sem ? c.semester === sem : true;
+        return matchTerm && matchSem;
+      });
+      
+      renderCourses(filtered);
+    }
+
+    function renderCourses(courses) {
+      const grid = document.getElementById('courses-grid');
+      grid.innerHTML = '';
+      if (courses.length === 0) {
+        grid.innerHTML = '<p>No courses found matching your criteria.</p>';
+        return;
+      }
+      
+      courses.forEach(c => {
+        const enrolledObj = myEnrollments.find(e => e.course_id === c.course_id);
+        
+        let buttonHTML = `<button class="btn-primary" onclick="enrollCourse(${c.course_id}, '${c.semester}')">Enroll</button>`;
+        
+        if (enrolledObj) {
+          if (enrolledObj.status === 'pending') {
+            buttonHTML = `<span class="badge badge-pending">Pending Approval</span>`;
+          } else if (enrolledObj.status === 'enrolled') {
+            buttonHTML = `<span class="badge badge-enrolled">Enrolled</span>`;
+          } else if (enrolledObj.status === 'completed') {
+            buttonHTML = `<span class="badge badge-completed">Completed</span>`;
+          } else if (enrolledObj.status === 'dropped') {
+            buttonHTML = `<button class="btn-primary" onclick="enrollCourse(${c.course_id}, '${c.semester}')">Enroll Again</button>`;
+          }
+        } else {
+          if (parseInt(c.current_enrollment) >= parseInt(c.capacity)) {
+            buttonHTML = `<button class="btn-outline" disabled style="opacity:0.5; cursor:not-allowed;">Class Full</button>`;
+          }
+        }
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-top: 4px solid var(--teal); display: flex; flex-direction: column;';
+        card.innerHTML = `
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+              <span class="badge badge-enrolled" style="background:var(--navy);">${c.code}</span>
+              <span style="font-weight: bold; color: var(--navy);">${c.credits} Credits</span>
+            </div>
+            <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem; min-height: 2.6rem;">${c.name}</h3>
+            <p style="color: var(--gray); font-size: 0.9rem; margin-bottom: 0.5rem; min-height: 3rem;">${(c.description || '').substring(0, 80)}...</p>
+            <div style="font-size: 0.85rem; margin-bottom: 1rem;">
+              <div><strong>Instructor:</strong> ${c.instructor || 'TBA'}</div>
+              <div><strong>Semester:</strong> ${c.semester}</div>
+              <div><strong>Slots:</strong> ${c.capacity - c.current_enrollment} available (of ${c.capacity})</div>
+            </div>
+          </div>
+          <div style="border-top: 1px solid #eee; padding-top: 1rem; text-align: center;">
+            ${buttonHTML}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function enrollCourse(course_id, semester) {
+      if (!confirm('Are you sure you want to enroll in this course?')) return;
+      try {
+        await apiFetch('/enrollments', 'POST', { course_id, semester });
+        showToast('Enrollment requested successfully! Pending admin approval.');
+        
+        const [coursesRes, enrollsRes] = await Promise.all([
+          apiFetch('/courses'),
+          apiFetch('/enrollments/me')
+        ]);
+        allCourses = coursesRes;
+        myEnrollments = enrollsRes;
+        applyFilters();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>

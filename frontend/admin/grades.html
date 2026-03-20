@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Grades - KCAU Admin</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</head>
+<body>
+  <script>requireAuth('admin');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Admin</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="students.html">👥 Manage Students</a></li>
+      <li><a href="courses.html">📚 Manage Courses</a></li>
+      <li><a href="enrollments.html">📋 Manage Enrollments</a></li>
+      <li><a href="grades.html" class="active">🎓 Manage Grades</a></li>
+      <li><a href="users.html">👤 Manage Users</a></li>
+      <li><a href="reports.html">📊 Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Manage Grades</h2>
+      <button class="btn-primary" onclick="openModal()">Add Grade</button>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="table-container" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; gap: 1rem; align-items: flex-end;">
+          <div class="form-group" style="flex:1; margin:0;">
+            <label>Search</label>
+            <input type="text" id="search-input" placeholder="By student name or course">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Grade ID</th>
+              <th>Student Name</th>
+              <th>Course</th>
+              <th>Semester</th>
+              <th>Score</th>
+              <th>Grade</th>
+              <th>GPA Pts</th>
+              <th>Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="grades-tbody">
+            <tr><td colspan="9" style="text-align: center;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="gradeModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">Record Grade</h3>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <form id="grade-form">
+        <input type="hidden" id="grade_id">
+        <div class="form-group" id="enrollment-wrapper">
+          <label>Enrollment</label>
+          <select id="enrollment_id" required></select>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Score (0-100)</label>
+            <input type="number" id="score" required min="0" max="100" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Letter Grade</label>
+            <input type="text" id="letter_grade" disabled style="background:#f5f5f5;">
+          </div>
+          <div class="form-group">
+            <label>GPA Points</label>
+            <input type="text" id="gpa_points" disabled style="background:#f5f5f5;">
+          </div>
+          <div class="form-group">
+            <label>Remarks</label>
+            <input type="text" id="remarks">
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; margin-top:1rem;">Save Grade</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let allGrades = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadGrades();
+      document.getElementById('search-input').addEventListener('input', applyFilters);
+      
+      document.getElementById('score').addEventListener('input', (e) => {
+         const score = parseFloat(e.target.value);
+         if (isNaN(score)) return;
+         let letter = 'F', pts = 0.0;
+         if (score >= 70) { letter = 'A'; pts = 4.0; }
+         else if (score >= 60) { letter = 'B+'; pts = 3.5; }
+         else if (score >= 50) { letter = 'B'; pts = 3.0; }
+         else if (score >= 40) { letter = 'C+'; pts = 2.5; }
+         else if (score >= 30) { letter = 'C'; pts = 2.0; }
+         else if (score >= 20) { letter = 'D'; pts = 1.0; }
+         
+         document.getElementById('letter_grade').value = letter;
+         document.getElementById('gpa_points').value = pts.toFixed(1);
+      });
+
+      document.getElementById('grade-form').addEventListener('submit', async(e) => {
+         e.preventDefault();
+         const id = document.getElementById('grade_id').value;
+         const data = {
+           score: parseFloat(document.getElementById('score').value),
+           remarks: document.getElementById('remarks').value
+         };
+
+         try {
+           if (id) {
+             await apiFetch(`/grades/${id}`, 'PUT', data);
+             showToast('Grade updated');
+           } else {
+             data.enrollment_id = document.getElementById('enrollment_id').value;
+             await apiFetch(`/grades`, 'POST', data);
+             showToast('Grade recorded');
+           }
+           closeModal();
+           loadGrades();
+         } catch(err) { showToast(err.message, 'error'); }
+      });
+    });
+
+    async function loadGrades() {
+      try {
+        allGrades = await apiFetch('/grades');
+        applyFilters();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function applyFilters() {
+      const term = document.getElementById('search-input').value.toLowerCase();
+      const filtered = allGrades.filter(g => 
+        g.student_name.toLowerCase().includes(term) || 
+        g.course_name.toLowerCase().includes(term) ||
+        g.code.toLowerCase().includes(term)
+      );
+      renderTable(filtered);
+    }
+
+    function renderTable(list) {
+      const tbody = document.getElementById('grades-tbody');
+      tbody.innerHTML = '';
+      if(list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No records found.</td></tr>';
+        return;
+      }
+      
+      list.forEach(g => {
+        const actions = `
+          <button class="act-btn" onclick='editGrade(${JSON.stringify(g)})'>Edit</button>
+          <button class="act-btn del" onclick="deleteGrade(${g.grade_id})">Delete</button>
+        `;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${g.grade_id}</td>
+          <td>${g.student_name}<br><small>${g.reg_number}</small></td>
+          <td><strong>${g.code}</strong></td>
+          <td>${g.semester}</td>
+          <td>${g.score}</td>
+          <td><strong>${g.letter_grade}</strong></td>
+          <td>${g.gpa_points}</td>
+          <td>${g.remarks || ''}</td>
+          <td>${actions}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function openModal() {
+      document.getElementById('grade-form').reset();
+      document.getElementById('grade_id').value = '';
+      document.getElementById('modal-title').textContent = 'Record Grade';
+      document.getElementById('enrollment-wrapper').style.display = 'block';
+
+      try {
+        const enrolls = await apiFetch('/enrollments');
+        // Only allow grading enrolled or completed courses
+        const validEnrolls = enrolls.filter(e => e.status === 'enrolled' || e.status === 'completed');
+        
+        const sel = document.getElementById('enrollment_id');
+        sel.innerHTML = validEnrolls.map(e => `<option value="${e.enrollment_id}">${e.student_name} - ${e.course_code} (${e.semester})</option>`).join('');
+        
+        document.getElementById('gradeModal').classList.add('active');
+      } catch (err) { showToast('Failed to load enrollments', 'error'); }
+    }
+
+    function closeModal() {
+      document.getElementById('gradeModal').classList.remove('active');
+    }
+
+    function editGrade(g) {
+      document.getElementById('grade_id').value = g.grade_id;
+      document.getElementById('score').value = g.score;
+      document.getElementById('letter_grade').value = g.letter_grade;
+      document.getElementById('gpa_points').value = g.gpa_points;
+      document.getElementById('remarks').value = g.remarks || '';
+      
+      document.getElementById('enrollment-wrapper').style.display = 'none';
+      document.getElementById('modal-title').textContent = 'Edit Grade';
+      document.getElementById('gradeModal').classList.add('active');
+    }
+
+    async function deleteGrade(id) {
+      if(!confirm('Delete this grade record?')) return;
+      try {
+        await apiFetch(`/grades/${id}`, 'DELETE');
+        showToast('Deleted');
+        loadGrades();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>

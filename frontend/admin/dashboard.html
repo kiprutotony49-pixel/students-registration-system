@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard - KCAU</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <script>requireAuth('admin');</script>
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h2>KCAU Admin</h2>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="dashboard.html" class="active">🏠 Dashboard</a></li>
+      <li><a href="students.html">👥 Manage Students</a></li>
+      <li><a href="courses.html">📚 Manage Courses</a></li>
+      <li><a href="enrollments.html">📋 Manage Enrollments</a></li>
+      <li><a href="grades.html">🎓 Manage Grades</a></li>
+      <li><a href="users.html">👤 Manage Users</a></li>
+      <li><a href="reports.html">📊 Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <span class="user-name display-user-name">Loading...</span>
+      <button class="logout-btn">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-header">
+      <h2 class="page-title">Admin Dashboard</h2>
+      <div class="user-info">
+        <span class="badge" style="background:var(--navy); color:white;">Administrator Portal</span>
+      </div>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="stat-grid" id="admin-stats">
+        <div class="stat-card">
+          <div class="stat-label">Total Students</div>
+          <div class="stat-value" id="stat-students">-</div>
+        </div>
+        <div class="stat-card amber">
+          <div class="stat-label">Pending Approvals</div>
+          <div class="stat-value" id="stat-pending">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Courses</div>
+          <div class="stat-value" id="stat-courses">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Enrollments</div>
+          <div class="stat-value" id="stat-enrollments">-</div>
+        </div>
+        <div class="stat-card amber">
+          <div class="stat-label">Pending Enrollments</div>
+          <div class="stat-value" id="stat-pending-enrolls">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Users</div>
+          <div class="stat-value" id="stat-users">-</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="table-container" style="border-top: 4px solid #ffca28;">
+          <div class="table-header">
+            <h3 style="color:#ff8f00;">Priority: Pending Student Applications</h3>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Reg No</th>
+                <th>Name</th>
+                <th>Programme</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pending-students-tbody">
+              <tr><td colspan="4" style="text-align: center;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-container" style="border-top: 4px solid #ffca28;">
+          <div class="table-header">
+            <h3 style="color:#ff8f00;">Pending Enrollment Requests</h3>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Course</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pending-enrolls-tbody">
+              <tr><td colspan="3" style="text-align: center;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div class="table-container" style="padding: 1rem; margin-top: 1rem;">
+         <h3>Enrollments Overview</h3>
+         <canvas id="enrollmentsChart" style="max-height: 300px; width: 100%;"></canvas>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const [students, courses, enrollments, users] = await Promise.all([
+          apiFetch('/students'),
+          apiFetch('/courses'),
+          apiFetch('/enrollments'),
+          apiFetch('/users')
+        ]);
+        
+        const pendingStudents = students.filter(s => s.status === 'pending');
+        const pendingEnrolls = enrollments.filter(e => e.status === 'pending');
+
+        document.getElementById('stat-students').textContent = students.length;
+        document.getElementById('stat-pending').textContent = pendingStudents.length;
+        document.getElementById('stat-courses').textContent = courses.length;
+        document.getElementById('stat-enrollments').textContent = enrollments.length;
+        document.getElementById('stat-pending-enrolls').textContent = pendingEnrolls.length;
+        document.getElementById('stat-users').textContent = users.length;
+
+        const stBody = document.getElementById('pending-students-tbody');
+        stBody.innerHTML = '';
+        if (pendingStudents.length === 0) {
+          stBody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No pending applications</td></tr>';
+        } else {
+          pendingStudents.slice(0, 5).forEach(s => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><strong>${s.reg_number}</strong></td>
+              <td>${s.full_name}</td>
+              <td>${s.program}</td>
+              <td>
+                <button class="act-btn" onclick="updateStudentStatus(${s.student_id}, 'approved')" style="color:var(--success)">Approve</button>
+                <button class="act-btn del" onclick="updateStudentStatus(${s.student_id}, 'rejected')">Reject</button>
+              </td>
+            `;
+            stBody.appendChild(tr);
+          });
+        }
+
+        const eBody = document.getElementById('pending-enrolls-tbody');
+        eBody.innerHTML = '';
+        if (pendingEnrolls.length === 0) {
+          eBody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No pending requests</td></tr>';
+        } else {
+          pendingEnrolls.slice(0, 5).forEach(e => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${e.student_name}</td>
+              <td>${e.course_code}</td>
+              <td>
+                <button class="act-btn" onclick="updateEnrollStatus(${e.enrollment_id}, 'enrolled')" style="color:var(--success)">Approve</button>
+                <button class="act-btn del" onclick="updateEnrollStatus(${e.enrollment_id}, 'dropped')">Drop</button>
+              </td>
+            `;
+            eBody.appendChild(tr);
+          });
+        }
+
+        const semCounts = {};
+        enrollments.forEach(e => {
+          semCounts[e.semester] = (semCounts[e.semester] || 0) + 1;
+        });
+        
+        const ctx = document.getElementById('enrollmentsChart').getContext('2d');
+        new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: Object.keys(semCounts),
+            datasets: [{
+              label: 'Total Enrollments',
+              data: Object.values(semCounts),
+              backgroundColor: '#00897b'
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    async function updateStudentStatus(id, status) {
+      if(!confirm(`Confirm ${status}?`)) return;
+      try {
+        await apiFetch(`/students/${id}/status`, 'PATCH', { status });
+        location.reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function updateEnrollStatus(id, status) {
+      if(!confirm(`Confirm ${status}?`)) return;
+      try {
+        await apiFetch(`/enrollments/${id}/status`, 'PATCH', { status });
+        location.reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>
