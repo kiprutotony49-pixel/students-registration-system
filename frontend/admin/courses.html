@@ -189,7 +189,7 @@
       }
       
       list.forEach(c => {
-        const capacityClass = c.current_enrollment >= c.capacity ? 'color: var(--danger); font-weight: bold;' : '';
+        const capacityClass = c.enrolled_count >= c.capacity ? 'color: var(--danger); font-weight: bold;' : '';
         const actions = `
           <button class="act-btn" onclick='editCourse(${JSON.stringify(c)})'>Edit</button>
           <button class="act-btn del" onclick="deleteCourse(${c.course_id})">Delete</button>
@@ -202,7 +202,7 @@
           <td>${c.credits}</td>
           <td>${c.instructor || '-'}</td>
           <td>${c.semester}</td>
-          <td style="${capacityClass}">${c.current_enrollment} / ${c.capacity}</td>
+          <td style="${capacityClass}">${c.enrolled_count} / ${c.capacity}</td>
           <td>${actions}</td>
         `;
         tbody.appendChild(tr);

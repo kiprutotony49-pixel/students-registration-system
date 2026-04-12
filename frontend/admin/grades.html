@@ -131,6 +131,8 @@
          const id = document.getElementById('grade_id').value;
          const data = {
            score: parseFloat(document.getElementById('score').value),
+           letter_grade: document.getElementById('letter_grade').value,
+           gpa_points: parseFloat(document.getElementById('gpa_points').value),
            remarks: document.getElementById('remarks').value
          };
 
@@ -203,12 +205,10 @@
       document.getElementById('enrollment-wrapper').style.display = 'block';
 
       try {
-        const enrolls = await apiFetch('/enrollments');
-        // Only allow grading enrolled or completed courses
-        const validEnrolls = enrolls.filter(e => e.status === 'enrolled' || e.status === 'completed');
+        const enrolls = await apiFetch('/enrollments?status=enrolled');
         
         const sel = document.getElementById('enrollment_id');
-        sel.innerHTML = validEnrolls.map(e => `<option value="${e.enrollment_id}">${e.student_name} - ${e.course_code} (${e.semester})</option>`).join('');
+        sel.innerHTML = enrolls.map(e => `<option value="${e.enrollment_id}">${e.student_name} - ${e.course_code} (${e.semester})</option>`).join('');
         
         document.getElementById('gradeModal').classList.add('active');
       } catch (err) { showToast('Failed to load enrollments', 'error'); }

@@ -146,8 +146,8 @@
               <td>${s.full_name}</td>
               <td>${s.program}</td>
               <td>
-                <button class="act-btn" onclick="updateStudentStatus(${s.student_id}, 'approved')" style="color:var(--success)">Approve</button>
-                <button class="act-btn del" onclick="updateStudentStatus(${s.student_id}, 'rejected')">Reject</button>
+                <button class="act-btn" onclick="updateStudentStatus(${s.student_id}, 'approved', this)" style="color:var(--success)">Approve</button>
+                <button class="act-btn del" onclick="updateStudentStatus(${s.student_id}, 'rejected', this)">Reject</button>
               </td>
             `;
             stBody.appendChild(tr);
@@ -165,8 +165,8 @@
               <td>${e.student_name}</td>
               <td>${e.course_code}</td>
               <td>
-                <button class="act-btn" onclick="updateEnrollStatus(${e.enrollment_id}, 'enrolled')" style="color:var(--success)">Approve</button>
-                <button class="act-btn del" onclick="updateEnrollStatus(${e.enrollment_id}, 'dropped')">Drop</button>
+                <button class="act-btn" onclick="updateEnrollStatus(${e.enrollment_id}, 'enrolled', this)" style="color:var(--success)">Approve</button>
+                <button class="act-btn del" onclick="updateEnrollStatus(${e.enrollment_id}, 'dropped', this)">Drop</button>
               </td>
             `;
             eBody.appendChild(tr);
@@ -197,20 +197,36 @@
       }
     });
 
-    async function updateStudentStatus(id, status) {
+    async function updateStudentStatus(id, status, btn) {
       if(!confirm(`Confirm ${status}?`)) return;
       try {
+        btn.disabled = true;
         await apiFetch(`/students/${id}/status`, 'PATCH', { status });
-        location.reload();
-      } catch (err) { showToast(err.message, 'error'); }
+        const tr = btn.closest('tr');
+        if (tr) tr.remove();
+        const pendingBadge = document.getElementById('stat-pending');
+        pendingBadge.textContent = Math.max(0, parseInt(pendingBadge.textContent) - 1);
+        showToast('Updated student successfully');
+      } catch (err) { 
+        btn.disabled = false;
+        showToast(err.message, 'error'); 
+      }
     }
 
-    async function updateEnrollStatus(id, status) {
+    async function updateEnrollStatus(id, status, btn) {
       if(!confirm(`Confirm ${status}?`)) return;
       try {
+        btn.disabled = true;
         await apiFetch(`/enrollments/${id}/status`, 'PATCH', { status });
-        location.reload();
-      } catch (err) { showToast(err.message, 'error'); }
+        const tr = btn.closest('tr');
+        if (tr) tr.remove();
+        const pendingBadge = document.getElementById('stat-pending-enrolls');
+        pendingBadge.textContent = Math.max(0, parseInt(pendingBadge.textContent) - 1);
+        showToast('Updated enrollment successfully');
+      } catch (err) { 
+        btn.disabled = false;
+        showToast(err.message, 'error'); 
+      }
     }
   </script>
 </body>

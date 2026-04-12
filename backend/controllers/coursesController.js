@@ -20,7 +20,7 @@ const getAllCourses = async (req, res) => {
   try {
     let query = `
       SELECT c.*, 
-        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id AND e.status IN ('enrolled', 'completed')) as current_enrollment 
+        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id AND e.status = 'enrolled') as enrolled_count 
       FROM courses c 
       WHERE 1=1
     `;
@@ -52,7 +52,7 @@ const getCourseById = async (req, res) => {
   try {
     const courseResult = await db.query(
       `SELECT c.*, 
-        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id AND e.status IN ('enrolled', 'completed')) as current_enrollment 
+        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id AND e.status = 'enrolled') as enrolled_count 
        FROM courses c WHERE c.course_id = $1`,
       [req.params.id]
     );

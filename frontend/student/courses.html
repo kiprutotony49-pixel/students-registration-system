@@ -109,15 +109,15 @@
           if (enrolledObj.status === 'pending') {
             buttonHTML = `<span class="badge badge-pending">Pending Approval</span>`;
           } else if (enrolledObj.status === 'enrolled') {
-            buttonHTML = `<span class="badge badge-enrolled">Enrolled</span>`;
+            buttonHTML = `<span class="badge badge-enrolled">Already Enrolled</span>`;
           } else if (enrolledObj.status === 'completed') {
             buttonHTML = `<span class="badge badge-completed">Completed</span>`;
           } else if (enrolledObj.status === 'dropped') {
             buttonHTML = `<button class="btn-primary" onclick="enrollCourse(${c.course_id}, '${c.semester}')">Enroll Again</button>`;
           }
         } else {
-          if (parseInt(c.current_enrollment) >= parseInt(c.capacity)) {
-            buttonHTML = `<button class="btn-outline" disabled style="opacity:0.5; cursor:not-allowed;">Class Full</button>`;
+          if (parseInt(c.enrolled_count) >= parseInt(c.capacity)) {
+            buttonHTML = `<span class="badge badge-dropped" style="opacity:0.8;">Full</span>`;
           }
         }
 
@@ -134,7 +134,7 @@
             <div style="font-size: 0.85rem; margin-bottom: 1rem;">
               <div><strong>Instructor:</strong> ${c.instructor || 'TBA'}</div>
               <div><strong>Semester:</strong> ${c.semester}</div>
-              <div><strong>Slots:</strong> ${c.capacity - c.current_enrollment} available (of ${c.capacity})</div>
+              <div><strong>Slots:</strong> ${c.capacity - c.enrolled_count} available (of ${c.capacity})</div>
             </div>
           </div>
           <div style="border-top: 1px solid #eee; padding-top: 1rem; text-align: center;">

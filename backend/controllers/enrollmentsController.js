@@ -1,7 +1,9 @@
 const db = require('../db');
 
 const createEnrollment = async (req, res) => {
-  let { student_id, course_id, semester } = req.body;
+  let { course_id, semester } = req.body;
+  let student_id = req.user.role === 'admin' ? req.body.student_id : null;
+  
   try {
     if (req.user.role === 'student') {
       const studentResult = await db.query('SELECT student_id, status FROM students WHERE user_id = $1', [req.user.id]);
@@ -12,7 +14,7 @@ const createEnrollment = async (req, res) => {
     }
 
     const countResult = await db.query(
-      `SELECT COUNT(*) FROM enrollments WHERE course_id = $1 AND status IN ('enrolled', 'completed')`, 
+      `SELECT COUNT(*) FROM enrollments WHERE course_id = $1 AND status = 'enrolled'`, 
       [course_id]
     );
     const enrolCount = parseInt(countResult.rows[0].count);

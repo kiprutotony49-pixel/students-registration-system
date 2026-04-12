@@ -205,8 +205,12 @@
       if(!confirm(`Mark as ${status}?`)) return;
       try {
         await apiFetch(`/enrollments/${id}/status`, 'PATCH', { status });
+        const idx = allEnrollments.findIndex(e => e.enrollment_id === id);
+        if (idx > -1) {
+           allEnrollments[idx].status = status;
+        }
         showToast('Updated');
-        loadEnrollments();
+        applyFilters();
       } catch (err) { showToast(err.message, 'error'); }
     }
 

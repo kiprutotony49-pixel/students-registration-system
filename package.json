@@ -1,0 +1,17 @@
+{
+  "name": "students-registration-system",
+  "version": "2.0.0",
+  "description": "A full-stack student registration and management platform",
+  "main": "backend/server.js",
+  "scripts": {
+    "install:backend": "cd backend && npm install",
+    "start": "node backend/server.js",
+    "dev": "cd backend && npx nodemon server.js",
+    "test:db": "node test-db.js",
+    "seed": "node backend/seed.js",
+    "add-admin": "node backend/add-admin.js"
+  },
+  "keywords": ["student", "registration", "management", "nodejs", "express", "postgresql"],
+  "author": "",
+  "license": "ISC"
+}
